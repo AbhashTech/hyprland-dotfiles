@@ -25,6 +25,9 @@ __pycache__/
 .config/quickshell/generated/
 .config/systemd/user/*
 !.config/systemd/user/quickshell-filepicker-portal.service
+!.config/systemd/user/bluetooth-agent.service
+!.config/systemd/user/obex.service.d
+!.config/systemd/user/obex.service.d/*
 
 # Modular User Personal Configurations (Self-descriptive & Untracked)
 .config/hypr/user/*

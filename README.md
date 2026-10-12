@@ -45,7 +45,8 @@ A modular, unified, and fully version-controlled dotfiles suite for **Hyprland**
     │   │   └── rules.lua        # Window rules, layer blur & workspace persistence
     │   └── scripts/             # Python & Shell utilities
     │       ├── app_shortcut_creator.py # App menu shortcut (.desktop) creator & manager GUI/CLI
-    │       ├── bluetooth_agent.py    # Background Bluetooth auto-pairing DBus agent
+    │       ├── bluetooth_agent.py    # Background Bluetooth auto-pairing & OBEX file receive DBus agent
+    │       ├── bluetooth_send.py     # Send files to Bluetooth devices via BlueZ OBEX OPP (CLI/GUI)
     │       ├── hyprsunset-hypridle.desktop # Application menu entry for Night Light & Idle Manager
     │       ├── keyboard-layout-manager.desktop # Application menu entry for Keyboard Layout & Variant Manager
     │       ├── keyboard_layout.py    # Dynamic keyboard layout switcher, regional installer & GTK3 Manager
@@ -133,7 +134,7 @@ A modular, unified, and fully version-controlled dotfiles suite for **Hyprland**
 | **TUIs & Multiplexing** | `lazygit`, `lazydocker`, `zellij`, `btop`, `fastfetch` | Interactive terminal UIs for Git, Docker, terminal multiplexing, and system monitoring |
 | **Performance, Gaming & Thermals** | `gamemode`, `thermald`, `power-profiles-daemon`, `upower` | Process CPU/GPU optimizer, Intel thermal daemon, and hardware power profile metrics |
 | **Shell & Environment** | `starship`, `zsh`, `zsh-autosuggestions`, `zsh-syntax-highlighting`, `atuin`, `direnv`, `mise` | Fast prompt, Zsh shell with autosuggestions & syntax highlighting, SQLite history search, per-directory env/venv, tool version manager |
-| **Audio, Bluetooth & Wireless** | `pipewire`, `pipewire-pulse`, `pipewire-alsa`, `pipewire-jack`, `wireplumber`, `bluez`, `bluez-utils`, `iwd`, `libldac`, `libfreeaptx`, `gst-plugins-good`, `gst-plugins-bad`, `gst-plugins-ugly`, `gst-libav`, `playerctl`, `libva-utils` | PipeWire audio suite, BlueZ stack, iwd wireless, LDAC/aptX Bluetooth HD codecs, GStreamer codecs, VA-API utils, and MPRIS playback keys |
+| **Audio, Bluetooth & Wireless** | `pipewire`, `pipewire-pulse`, `pipewire-alsa`, `pipewire-jack`, `wireplumber`, `bluez`, `bluez-utils`, `bluez-obex`, `iwd`, `libldac`, `libfreeaptx`, `gst-plugins-good`, `gst-plugins-bad`, `gst-plugins-ugly`, `gst-libav`, `playerctl`, `libva-utils` | PipeWire audio suite, BlueZ stack, OBEX file sharing daemon, iwd wireless, LDAC/aptX Bluetooth HD codecs, GStreamer codecs, VA-API utils, and MPRIS playback keys |
 | **System Tuning & Cleanup** | `zram-generator`, `pacman-contrib` | Compressed in-memory ZRAM swap and automated pacman cache maintenance |
 | **Brightness & Night Light**| `brightnessctl`, `ddcutil`, `hyprsunset` / `wlsunset` | Backlight, external DDC brightness, and warm blue-light filter |
 | **Authentication & Hardware 2FA**| `gnome-keyring`, `libsecret`, `seahorse`, `polkit-gnome`, `libfido2`, `ccid`, `pcsc-tools`, `yubikey-manager` | Secrets/password storage, Keyring GUI, Polkit agent, and YubiKey / FIDO2 security key support |
@@ -158,7 +159,7 @@ sudo pacman -S --needed \
     xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-hyprland xdg-utils xdg-user-dirs \
     file zenity desktop-file-utils gvfs gvfs-mtp gvfs-smb tumbler ffmpegthumbnailer poppler poppler-glib webp-pixbuf-loader \
     pipewire pipewire-pulse pipewire-alsa pipewire-jack wireplumber libpulse libcanberra vorbis-tools libldac libfreeaptx \
-    bluez bluez-utils iwd gst-plugins-good gst-plugins-bad gst-plugins-ugly gst-libav playerctl brightnessctl ddcutil libva-utils \
+    bluez bluez-utils bluez-obex iwd gst-plugins-good gst-plugins-bad gst-plugins-ugly gst-libav playerctl brightnessctl ddcutil libva-utils \
     zram-generator pacman-contrib \
     wl-clipboard cliphist grim slurp swappy satty wf-recorder tesseract tesseract-data-eng zbar imagemagick \
     gnome-keyring libsecret seahorse polkit-gnome libfido2 ccid pcsc-tools yubikey-manager \
@@ -224,7 +225,7 @@ The top status bar is built with **Quickshell** (`~/.config/quickshell/shell.qml
   - **PipeWire Audio**: Volume level and mute state. Hover tooltip displays output sink device name, volume/mute state, microphone input device name & volume, and PipeWire server. Left-click toggles mute; right-click opens the **Quickshell Audio Mixer** popup (`quickshell/plugins/volume/`) with device switching and per-app sliders; scroll adjusts volume.
   - **Screen Brightness**: Live display brightness percentage and adaptive icon (`󰃞`, `󰃟`, `󰃠`). Hover tooltip displays exact brightness percentage, hardware DDC/backlight control mode, and night light filter status. Left-click opens the **Quickshell Brightness & Night Light** popup (`quickshell/plugins/brightness/`); right-click toggles Night Light; scroll adjusts brightness (±5%).
   - **Wi-Fi**: Signal strength icon. Hover tooltip displays SSID, signal strength with RSSI dBm, assigned IPv4 address, security protocol, frequency band (5 GHz / 2.4 GHz), and network interface (`wlan0`). Left-click opens the native **Wi-Fi & Network Manager** popup (`quickshell/plugins/connectivity/`) with network scanning, connection, password prompts, and forget network options; right-click toggles Wi-Fi radio.
-  - **Bluetooth**: Connection status. Hover tooltip displays connected device list with icons, names, and peripheral battery percentages, controller radio power status, and paired device count. Left-click opens the native **Bluetooth Manager** popup (`quickshell/plugins/connectivity/`) for pairing, connecting, and disconnecting devices; right-click toggles Bluetooth radio.
+  - **Bluetooth**: Connection status. Hover tooltip displays connected device list with icons, names, and peripheral battery percentages, controller radio power status, and paired device count. Left-click opens the native **Bluetooth Manager** popup (`quickshell/plugins/connectivity/`) for pairing, connecting, disconnecting devices, and sending files (`bluetooth-send`); right-click toggles Bluetooth radio. Auto-accepts incoming Bluetooth file transfers via `obexd` into `~/Bluetooth` with interactive desktop notifications.
   - **Battery & Power Profiles**: Dynamic battery percentage and power profile color indicator. Hover tooltip displays state & charge percentage, active power profile, real-time power draw in Watts (`W`), battery health percentage, and estimated remaining runtime. Left-click opens the **Battery & Power Profile** popup (`quickshell/plugins/battery/`) to switch between Power Saver, Balanced, and Performance modes; right-click opens Btop task manager.
 - **󰍛 System Hardware & Stats Chip (`StatsModule.qml`)**:
   - Displays a clean chip icon in the status bar.

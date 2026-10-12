@@ -1,0 +1,13 @@
+[Unit]
+Description=Hyprland Bluetooth Authentication & OBEX Agent Daemon
+After=graphical-session.target obex.service
+Wants=obex.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/.config/hypr/scripts/bluetooth_agent.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

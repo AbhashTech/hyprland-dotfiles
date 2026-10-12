@@ -266,6 +266,7 @@ if command -v pacman >/dev/null 2>&1; then
         libfreeaptx
         bluez
         bluez-utils
+        bluez-obex
         iwd
         gst-plugins-good
         gst-plugins-bad
@@ -561,6 +562,34 @@ if [ -f "${DOTFILES_DIR}/.config/systemd/user/quickshell-filepicker-portal.servi
     log_success "Quickshell file picker portal backend service enabled and started."
 fi
 
+# Install systemd user override for obex.service (auto-accept into ~/Bluetooth)
+mkdir -p "${HOME}/Bluetooth"
+mkdir -p "${SYSTEMD_USER_DIR}/obex.service.d"
+if [ -f "${DOTFILES_DIR}/.config/systemd/user/obex.service.d/override.conf" ]; then
+    cp "${DOTFILES_DIR}/.config/systemd/user/obex.service.d/override.conf" \
+       "${SYSTEMD_USER_DIR}/obex.service.d/override.conf"
+    systemctl --user daemon-reload
+    log_success "Bluetooth OBEX file reception service configured (~/Bluetooth)."
+fi
+
+# Install and enable Bluetooth Authentication & OBEX Agent Daemon service
+if [ -f "${DOTFILES_DIR}/.config/systemd/user/bluetooth-agent.service" ]; then
+    cp "${DOTFILES_DIR}/.config/systemd/user/bluetooth-agent.service" \
+       "${SYSTEMD_USER_DIR}/bluetooth-agent.service"
+    systemctl --user daemon-reload
+    systemctl --user enable --now bluetooth-agent.service 2>/dev/null || true
+    log_success "Bluetooth Authentication & OBEX notification agent enabled."
+fi
+
+# Install Dolphin context menu and desktop launcher for Bluetooth sending
+mkdir -p "${HOME}/.local/share/kio/servicemenus" "${HOME}/.local/share/applications"
+if [ -f "${HOME}/.local/share/kio/servicemenus/bluetooth-send.desktop" ]; then
+    chmod +x "${HOME}/.local/share/kio/servicemenus/bluetooth-send.desktop"
+fi
+if [ -f "${HOME}/.local/share/applications/bluetooth-send.desktop" ]; then
+    chmod +x "${HOME}/.local/share/applications/bluetooth-send.desktop"
+fi
+
 # Enable GNOME Keyring daemon and socket
 log_info "Enabling GNOME Keyring daemon and socket services..."
 systemctl --user enable --now gnome-keyring-daemon.service gnome-keyring-daemon.socket 2>/dev/null || true
@@ -572,9 +601,9 @@ systemctl --user enable --now hyprpolkitagent.service 2>/dev/null || true
 log_success "Hyprland Polkit authentication agent enabled."
 
 # Enable PipeWire, WirePlumber and Bluetooth MPRIS audio services
-log_info "Enabling PipeWire, WirePlumber, and Bluetooth MPRIS audio services..."
-systemctl --user enable --now pipewire.socket pipewire.service pipewire-pulse.socket pipewire-pulse.service wireplumber.service mpris-proxy.service 2>/dev/null || true
-log_success "Audio and Bluetooth media services enabled."
+log_info "Enabling PipeWire, WirePlumber, Bluetooth MPRIS, OBEX & Agent services..."
+systemctl --user enable --now pipewire.socket pipewire.service pipewire-pulse.socket pipewire-pulse.service wireplumber.service mpris-proxy.service obex.service bluetooth-agent.service 2>/dev/null || true
+log_success "Audio, Bluetooth media, OBEX and notification agent services enabled."
 
 # Also symlink the portal config files explicitly (in case ~/.config/xdg-desktop-portal is a real dir)
 XDP_CONF_DIR="${HOME}/.config/xdg-desktop-portal"

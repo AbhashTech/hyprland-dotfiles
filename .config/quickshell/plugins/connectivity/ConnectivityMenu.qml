@@ -140,6 +140,15 @@ Rectangle {
         scanDelayTimer.restart();
     }
 
+    function sendFileBt(mac) {
+        PluginManager.closeAll();
+        if (mac) {
+            ctlProc.exec(["python3", root.scriptPath, "bt-send-file", mac]);
+        } else {
+            ctlProc.exec(["python3", root.scriptPath, "bt-send-file"]);
+        }
+    }
+
     Timer {
         id: scanDelayTimer
         interval: 800
@@ -1572,12 +1581,54 @@ Rectangle {
                         // ------------------------------
                         // SECTION 1: PAIRED DEVICES
                         // ------------------------------
-                        Text {
-                            text: "Paired Devices (" + root.btDevices.length + ")"
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                            font.bold: true
-                            color: Theme.overlay0
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: "Paired Devices (" + root.btDevices.length + ")"
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSizeSmall
+                                font.bold: true
+                                color: Theme.overlay0
+                            }
+
+                            Rectangle {
+                                implicitWidth: 78
+                                implicitHeight: 22
+                                radius: 4
+                                color: sendHeaderHover.containsMouse ? Theme.accent : Theme.surface1
+                                visible: root.btDevices.length > 0
+
+                                RowLayout {
+                                    anchors.centerIn: parent
+                                    spacing: 4
+
+                                    Text {
+                                        text: "󰒍"
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: 10
+                                        color: sendHeaderHover.containsMouse ? Theme.mantle : Theme.text
+                                    }
+
+                                    Text {
+                                        text: "Send File"
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: 9
+                                        font.bold: true
+                                        color: sendHeaderHover.containsMouse ? Theme.mantle : Theme.text
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: sendHeaderHover
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.sendFileBt("")
+                                }
+                            }
                         }
 
                         Text {
@@ -1703,6 +1754,30 @@ Rectangle {
                                                     root.connectBt(modelData.mac);
                                                 }
                                             }
+                                        }
+                                    }
+
+                                    // Send File icon
+                                    Rectangle {
+                                        implicitWidth: 26
+                                        implicitHeight: 26
+                                        radius: 4
+                                        color: sendArea.containsMouse ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.2) : "transparent"
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "󰒍"
+                                            font.family: Theme.fontFamily
+                                            font.pixelSize: 12
+                                            color: sendArea.containsMouse ? Theme.accent : Theme.overlay0
+                                        }
+
+                                        MouseArea {
+                                            id: sendArea
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: root.sendFileBt(modelData.mac)
                                         }
                                     }
 

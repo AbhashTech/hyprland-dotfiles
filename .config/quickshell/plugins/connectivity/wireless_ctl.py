@@ -750,6 +750,23 @@ def main():
         mac = sys.argv[2] if len(sys.argv) > 2 else ""
         ok = bt_remove(mac)
         print(json.dumps({"success": ok}))
+    elif action == 'bt-send-file':
+        mac = sys.argv[2] if len(sys.argv) > 2 else ""
+        send_script = os.path.expanduser("~/.config/hypr/scripts/bluetooth_send.py")
+        cmd = [sys.executable, send_script]
+        if mac:
+            cmd.extend(["--device", mac])
+        env = os.environ.copy()
+        if "PATH" in env:
+            env["PATH"] = os.path.expanduser("~/.local/bin") + ":" + env["PATH"]
+        subprocess.Popen(
+            cmd,
+            env=env,
+            start_new_session=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL
+        )
+        print(json.dumps({"success": True}))
     else:
         print(json.dumps({"error": f"Unknown action {action}"}))
         sys.exit(1)

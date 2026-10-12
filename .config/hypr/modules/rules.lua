@@ -301,6 +301,15 @@ hl.window_rule({
     center = true,
 })
 
+-- Zenity Dialogs (File Choosers & Bluetooth Device Pickers)
+hl.window_rule({
+    name   = "float-zenity",
+    match  = { class = "zenity" },
+    float  = true,
+    size   = "860 620",
+    center = true,
+})
+
 
 
 
