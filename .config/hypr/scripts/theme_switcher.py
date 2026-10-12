@@ -30,6 +30,7 @@ import os
 import sys
 import json
 import re
+import glob
 import shutil
 import argparse
 import subprocess
@@ -1515,6 +1516,64 @@ def reload_desktop():
         except Exception:
             pass
 
+def broadcast_terminal_colors(theme):
+    """
+    Broadcast OSC escape sequences to recolor all active terminals (foot, kitty, etc.)
+    and running tmux panes dynamically without restarting shells.
+    """
+    c = theme.get("colors", {})
+    t = theme.get("terminal", {})
+    if not c or not t:
+        return
+
+    bg = c.get("base", "")
+    fg = c.get("text", "")
+    cursor = c.get("rosewater", c.get("accent", fg))
+
+    # Build OSC sequence buffer
+    # OSC 10: Foreground, OSC 11: Background, OSC 12: Cursor
+    osc_parts = []
+    if fg:
+        osc_parts.append(f"\033]10;{fg}\007")
+    if bg:
+        osc_parts.append(f"\033]11;{bg}\007")
+    if cursor:
+        osc_parts.append(f"\033]12;{cursor}\007")
+
+    # OSC 4: ANSI colors 0-15
+    for i in range(16):
+        key = f"color{i}"
+        if key in t:
+            osc_parts.append(f"\033]4;{i};{t[key]}\007")
+
+    seq = "".join(osc_parts).encode("utf-8")
+
+    # 1. Broadcast to all active pseudo-terminals (/dev/pts/*)
+    for pts in glob.glob("/dev/pts/[0-9]*"):
+        try:
+            fd = os.open(pts, os.O_WRONLY | os.O_NOCTTY | os.O_NONBLOCK)
+            try:
+                os.write(fd, seq)
+            finally:
+                os.close(fd)
+        except Exception:
+            pass
+
+    # 2. Broadcast to tmux panes if tmux server is running
+    if shutil.which("tmux"):
+        try:
+            res = subprocess.run(["tmux", "list-panes", "-a", "-F", "#{pane_id}"],
+                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+            if res.returncode == 0 and res.stdout.strip():
+                for pane_id in res.stdout.strip().splitlines():
+                    pane_id = pane_id.strip()
+                    if pane_id:
+                        for part in osc_parts:
+                            subprocess.run(["tmux", "send-keys", "-t", pane_id, part],
+                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception:
+            pass
+
 def send_theme_notification(theme):
     """Send visual desktop notification with theme information."""
     if not shutil.which("notify-send"):
@@ -1577,6 +1636,7 @@ def apply_theme(theme_id, themes=None, notify=True):
 
     # Live reload desktop
     reload_desktop()
+    broadcast_terminal_colors(theme)
 
     # Enforce git skip-worktree so theme switching never taints git status
     set_git_skip_worktree(skip=True, quiet=True)
