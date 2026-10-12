@@ -1595,6 +1595,49 @@ def send_theme_notification(theme):
     except Exception:
         pass
 
+def run_theme_hooks(theme):
+    """
+    Execute user-defined post-switch hook scripts found in ~/.config/theme/hooks.d/.
+    Hooks receive: $1=theme_id, $2=theme_type (dark/light), $3=accent_color, $4=bg_color.
+    Also exports environment variables: THEME_ID, THEME_TYPE, THEME_ACCENT, THEME_BG.
+    """
+    hooks_dirs = [
+        CONFIG_DIR / "theme" / "hooks.d",
+        DOTFILES_DIR / "theme" / "hooks.d"
+    ]
+    seen_hooks = set()
+    theme_id = theme.get("id", "")
+    theme_type = theme.get("type", "dark")
+    accent = theme.get("colors", {}).get("accent", "")
+    bg = theme.get("colors", {}).get("base", "")
+
+    env = os.environ.copy()
+    env["THEME_ID"] = theme_id
+    env["THEME_TYPE"] = theme_type
+    env["THEME_ACCENT"] = accent
+    env["THEME_BG"] = bg
+
+    for hdir in hooks_dirs:
+        if not hdir.exists():
+            continue
+        for hook_file in sorted(hdir.iterdir()):
+            if hook_file.name.startswith(".") or hook_file.name.endswith("~"):
+                continue
+            if hook_file.name in seen_hooks:
+                continue
+            if hook_file.is_file() and os.access(hook_file, os.X_OK):
+                seen_hooks.add(hook_file.name)
+                try:
+                    subprocess.run(
+                        [str(hook_file), theme_id, theme_type, accent, bg],
+                        env=env,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        timeout=5
+                    )
+                except Exception:
+                    pass
+
 
 def apply_theme(theme_id, themes=None, notify=True):
     """Apply theme by ID across all desktop configs and trigger live reloads."""
@@ -1637,6 +1680,7 @@ def apply_theme(theme_id, themes=None, notify=True):
     # Live reload desktop
     reload_desktop()
     broadcast_terminal_colors(theme)
+    run_theme_hooks(theme)
 
     # Enforce git skip-worktree so theme switching never taints git status
     set_git_skip_worktree(skip=True, quiet=True)
