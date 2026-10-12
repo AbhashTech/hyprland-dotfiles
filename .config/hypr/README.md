@@ -250,7 +250,7 @@ sudo usermod -aG i2c $USER
 | `SUPER + SHIFT + Z` | Open Floating Zellij Session |
 | `SUPER + SHIFT + P` | **Hyprpicker**: Pick color from screen, copy hex code & notify |
 | `SUPER + ALT + P` | **Quickshell Plugin Manager**: Open native plugin manager & store catalog modal |
-| `SUPER + T` | **Theme Switcher Menu**: Interactive graphical theme selector (19 themes) |
+| `SUPER + T` | **Theme Switcher Menu**: Interactive graphical theme selector (27 curated themes) |
 | `SUPER + ALT + T` | **Theme Manager & Studio GUI**: Full GTK3 desktop theme & palette manager |
 | `SUPER + CTRL + T` | **Cycle Theme**: Instantly cycle to next theme in palette registry |
 | `SUPER + SHIFT + T` | **Screen OCR**: Grab and extract text from any screen region to clipboard |

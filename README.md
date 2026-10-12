@@ -88,7 +88,13 @@ A modular, unified, and fully version-controlled dotfiles suite for **Hyprland**
     │   └── wireplumber.conf.d/  # Software DSP mixing (51-alsa-soft-mixer.conf) & profile priority routing (52-alsa-routes.conf)
     ├── foot/                    # Foot Terminal Emulator
     │   ├── foot.ini             # Font, geometry, latency, ergonomics & keybinds
-    │   └── theme.ini            # Dynamic theme colors (Catppuccin Mocha & multi-theme)
+    │   └── theme.ini            # Dynamic theme colors (auto-generated via templates)
+    ├── kitty/                   # Kitty Terminal Emulator
+    │   └── theme.conf           # Dynamic theme colors (auto-generated via templates)
+    ├── theme/                   # Universal Palette Registry, Templates & Hooks
+    │   ├── *.json               # 27 curated color palettes (dark & light)
+    │   ├── templates/           # Extensible configuration templates (.tpl)
+    │   └── hooks.d/             # Post-switch user scripts (e.g., browser sync)
     ├── starship.toml            # Starship Cross-Shell Prompt (Catppuccin Mocha, multi-theme, continuation prompt & Claude Code statusline)
     ├── zellij/                  # Terminal Multiplexer
     │   └── config.kdl           # Themes, compact status bar & ergonomics
@@ -443,7 +449,11 @@ The dotfiles include a centralized, modular **Theming System** ([`theme_switcher
 - **Dynamic Color Variables & Quickshell Theming Architecture**:
   - **Quickshell Dynamic Theme Singleton (`Theme.qml`)**: The status bar and native plugins consume dynamic colors synchronized directly with the active palette. User-customized palette overrides are loaded from `~/.config/quickshell/colors.json` (untracked in git, preserving your personal desktop aesthetics).
   - **Hyprland**: Border colors and shadows consume variables from [`modules/theme.lua`](file:///home/kunal/.dotfiles/.config/hypr/modules/theme.lua).
-  - **Dolphin, Kate & KWrite**: KDE color schemes ([`kdeglobals`](file:///home/kunal/.dotfiles/.config/kdeglobals)), editor syntax highlighting themes ([`org.kde.syntax-highlighting`](file:///home/kunal/.local/share/org.kde.syntax-highlighting/themes)), and UI configs ([`katerc`](file:///home/kunal/.config/katerc), [`kwriterc`](file:///home/kunal/.config/kwriterc)) synchronized live across all 19 themes.
+  - **Foot & Kitty Terminals**: Automatically generated dynamic palettes using extensible template files (`foot.ini.tpl`, `kitty.conf.tpl`).
+  - **Live Terminal Recoloring (OSC Broadcast)**: Emits OSC escape sequences directly to active pseudo-terminals (`/dev/pts/*`) and `tmux` sessions so running shells recolor instantly without restart.
+  - **Extensible Template Engine**: Decouples application formats into `~/.config/theme/templates/*.tpl` with `{{ colors.<key> }}` token substitution.
+  - **Modular Post-Switch Hooks**: Executes custom user scripts in `~/.config/theme/hooks.d/` (e.g. `10-browser-theme.sh` for browser dark/light sync).
+  - **Dolphin, Kate & KWrite**: KDE color schemes ([`kdeglobals`](file:///home/kunal/.dotfiles/.config/kdeglobals)), editor syntax highlighting themes ([`org.kde.syntax-highlighting`](file:///home/kunal/.local/share/org.kde.syntax-highlighting/themes)), and UI configs ([`katerc`](file:///home/kunal/.config/katerc), [`kwriterc`](file:///home/kunal/.config/kwriterc)) synchronized live across all 27 themes.
   - **Starship, Zellij, Btop, Lazygit & Swappy**: Palettes and accents dynamically synchronized.
   - **Systemwide Light / Dark Mode & Portal Integration**: Sets `org.gnome.desktop.interface color-scheme` ('prefer-dark' / 'prefer-light') via GSettings and DConf, configures GTK 3.0 & GTK 4.0 `settings.ini`, and triggers XDG Desktop Portal updates so Web Browsers (Firefox, Chrome), Electron apps (VS Code, Discord, Obsidian), Libadwaita/GTK4 apps, Flatpaks, and Qt apps instantly switch between light and dark modes.
   - **Extensibility**: Add new themes at any time by dropping a single `.json` file into `~/.config/theme/<name>.json`.
