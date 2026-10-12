@@ -162,9 +162,11 @@ def ensure_dirs():
     (CONFIG_DIR / "hypr").mkdir(parents=True, exist_ok=True)
     (CONFIG_DIR / "quickshell").mkdir(parents=True, exist_ok=True)
     (CONFIG_DIR / "foot").mkdir(parents=True, exist_ok=True)
+    (CONFIG_DIR / "kitty").mkdir(parents=True, exist_ok=True)
     (CONFIG_DIR / "fuzzel").mkdir(parents=True, exist_ok=True)
     (CONFIG_DIR / "wofi").mkdir(parents=True, exist_ok=True)
     (CONFIG_DIR / "wlogout").mkdir(parents=True, exist_ok=True)
+    (CONFIG_DIR / "theme" / "hooks.d").mkdir(parents=True, exist_ok=True)
     (CONFIG_DIR / "btop" / "themes").mkdir(parents=True, exist_ok=True)
     (CONFIG_DIR / "zellij").mkdir(parents=True, exist_ok=True)
     (CONFIG_DIR / "gtk-3.0").mkdir(parents=True, exist_ok=True)
@@ -174,6 +176,8 @@ def ensure_dirs():
     (HOME / ".local" / "share" / "color-schemes").mkdir(parents=True, exist_ok=True)
     (HOME / ".local" / "share" / "org.kde.syntax-highlighting" / "themes").mkdir(parents=True, exist_ok=True)
     if DOTFILES_DIR.exists():
+        (DOTFILES_DIR / "kitty").mkdir(parents=True, exist_ok=True)
+        (DOTFILES_DIR / "theme" / "hooks.d").mkdir(parents=True, exist_ok=True)
         (DOTFILES_DIR / "fuzzel").mkdir(parents=True, exist_ok=True)
         (DOTFILES_DIR / "wofi").mkdir(parents=True, exist_ok=True)
         (DOTFILES_DIR / "wlogout").mkdir(parents=True, exist_ok=True)
@@ -218,6 +222,7 @@ THEME_TRACKED_REL_PATHS = [
     ".config/hypr/theme.conf",
     ".config/hypr/theme_vars.lua",
     ".config/foot/theme.ini",
+    ".config/kitty/theme.conf",
     ".config/fuzzel/fuzzel.ini",
     ".config/wofi/colors.css",
     ".config/wlogout/colors.css",
@@ -512,6 +517,77 @@ urls={c['blue'].lstrip('#')}
     (CONFIG_DIR / "foot" / "theme.ini").write_text(content)
     if (DOTFILES_DIR / "foot").exists():
         (DOTFILES_DIR / "foot" / "theme.ini").write_text(content)
+
+def generate_kitty_theme(theme):
+    """Generate ~/.config/kitty/theme.conf and dotfiles copy for Kitty terminal."""
+    c = theme["colors"]
+    t = theme["terminal"]
+    name = theme.get("name", theme.get("id", "Theme"))
+    content = f"""# =============================================================================
+# Kitty Theme Colors - {name}
+# =============================================================================
+
+# Window borders
+active_border_color {c.get('accent', c.get('mauve', '#cba6f7'))}
+inactive_border_color {c.get('surface1', '#45475a')}
+bell_border_color {c.get('red', '#f38ba8')}
+
+# Cursor
+cursor {c.get('rosewater', c.get('accent', '#f5e0dc'))}
+cursor_text_color {c.get('crust', '#11111b')}
+
+# URL
+url_color {c.get('blue', '#89b4fa')}
+
+# Tabs
+active_tab_foreground   {c.get('crust', '#11111b')}
+active_tab_background   {c.get('accent', c.get('mauve', '#cba6f7'))}
+inactive_tab_foreground {c.get('text', '#cdd6f4')}
+inactive_tab_background {c.get('surface0', '#313244')}
+tab_bar_background      {c.get('mantle', '#181825')}
+
+# Color Scheme
+background {c.get('base', '#1e1e2e')}
+foreground {c.get('text', '#cdd6f4')}
+selection_background {c.get('surface2', '#585b70')}
+selection_foreground {c.get('text', '#cdd6f4')}
+
+# Black
+color0 {t.get('color0', '#45475a')}
+color8 {t.get('color8', '#585b70')}
+
+# Red
+color1 {t.get('color1', '#f38ba8')}
+color9 {t.get('color9', '#f38ba8')}
+
+# Green
+color2  {t.get('color2', '#a6e3a1')}
+color10 {t.get('color10', '#a6e3a1')}
+
+# Yellow
+color3  {t.get('color3', '#f9e2af')}
+color11 {t.get('color11', '#f9e2af')}
+
+# Blue
+color4  {t.get('color4', '#89b4fa')}
+color12 {t.get('color12', '#89b4fa')}
+
+# Magenta / Mauve
+color5  {t.get('color5', '#cba6f7')}
+color13 {t.get('color13', '#cba6f7')}
+
+# Cyan / Teal
+color6  {t.get('color6', '#94e2d5')}
+color14 {t.get('color14', '#94e2d5')}
+
+# White
+color7  {t.get('color7', '#bac2de')}
+color15 {t.get('color15', '#a6adc8')}
+"""
+    (CONFIG_DIR / "kitty").mkdir(parents=True, exist_ok=True)
+    (CONFIG_DIR / "kitty" / "theme.conf").write_text(content)
+    if (DOTFILES_DIR / "kitty").exists():
+        (DOTFILES_DIR / "kitty" / "theme.conf").write_text(content)
 
 def update_fuzzel_colors(theme):
     """Generate or update ~/.config/fuzzel/fuzzel.ini and dotfiles copy with active theme colors."""
@@ -1480,6 +1556,7 @@ def apply_theme(theme_id, themes=None, notify=True):
     generate_hypr_conf(theme)
     generate_quickshell_colors(theme)
     generate_foot_theme(theme)
+    generate_kitty_theme(theme)
     update_fuzzel_colors(theme)
     generate_wofi_colors(theme)
     generate_wlogout_colors(theme)
