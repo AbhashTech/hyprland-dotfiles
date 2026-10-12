@@ -168,6 +168,7 @@ def ensure_dirs():
     (CONFIG_DIR / "wofi").mkdir(parents=True, exist_ok=True)
     (CONFIG_DIR / "wlogout").mkdir(parents=True, exist_ok=True)
     (CONFIG_DIR / "theme" / "hooks.d").mkdir(parents=True, exist_ok=True)
+    (CONFIG_DIR / "theme" / "templates").mkdir(parents=True, exist_ok=True)
     (CONFIG_DIR / "btop" / "themes").mkdir(parents=True, exist_ok=True)
     (CONFIG_DIR / "zellij").mkdir(parents=True, exist_ok=True)
     (CONFIG_DIR / "gtk-3.0").mkdir(parents=True, exist_ok=True)
@@ -179,6 +180,7 @@ def ensure_dirs():
     if DOTFILES_DIR.exists():
         (DOTFILES_DIR / "kitty").mkdir(parents=True, exist_ok=True)
         (DOTFILES_DIR / "theme" / "hooks.d").mkdir(parents=True, exist_ok=True)
+        (DOTFILES_DIR / "theme" / "templates").mkdir(parents=True, exist_ok=True)
         (DOTFILES_DIR / "fuzzel").mkdir(parents=True, exist_ok=True)
         (DOTFILES_DIR / "wofi").mkdir(parents=True, exist_ok=True)
         (DOTFILES_DIR / "wlogout").mkdir(parents=True, exist_ok=True)
@@ -351,6 +353,98 @@ def sync_theme_git(commit_message=None):
 
 
 # =============================================================================
+# Template Rendering Engine (templates/*.tpl)
+# =============================================================================
+TEMPLATE_DIRS = [
+    CONFIG_DIR / "theme" / "templates",
+    DOTFILES_DIR / "theme" / "templates",
+]
+
+TEMPLATE_DESTINATIONS = {
+    "foot.ini.tpl": CONFIG_DIR / "foot" / "theme.ini",
+    "kitty.conf.tpl": CONFIG_DIR / "kitty" / "theme.conf",
+    "wlogout.css.tpl": CONFIG_DIR / "wlogout" / "colors.css",
+}
+
+def build_template_context(theme):
+    """Build a comprehensive variable substitution dictionary for template rendering."""
+    c = theme.get("colors", {})
+    t = theme.get("terminal", {})
+    context = {}
+
+    context["id"] = str(theme.get("id", ""))
+    context["name"] = str(theme.get("name", theme.get("id", "Theme")))
+    context["type"] = str(theme.get("type", "dark"))
+    context["desc"] = str(theme.get("desc", ""))
+
+    for k, v in c.items():
+        if isinstance(v, str):
+            context[f"colors.{k}"] = v
+            context[f"colors.{k}_strip"] = v.lstrip("#")
+            if v.startswith("#") and len(v) == 7:
+                r, g, b = hex_to_rgb_tuple(v)
+                context[f"colors.{k}_rgb"] = f"{r}, {g}, {b}"
+
+    for k, v in t.items():
+        if isinstance(v, str):
+            context[f"terminal.{k}"] = v
+            context[f"terminal.{k}_strip"] = v.lstrip("#")
+
+    # Pre-calculated common derived variables
+    crust_hex = c.get("crust", "#11111b")
+    if crust_hex.startswith("#") and len(crust_hex) == 7:
+        cr, cg, cb = hex_to_rgb_tuple(crust_hex)
+        context["colors.bg_overlay"] = f"rgba({cr}, {cg}, {cb}, 0.75)"
+    else:
+        context["colors.bg_overlay"] = "rgba(17, 17, 27, 0.75)"
+
+    return context
+
+def render_template_string(template_str, context):
+    """Render {{ var }} tokens in a template string using the context dictionary."""
+    def replace_token(match):
+        token = match.group(1).strip()
+        return str(context.get(token, match.group(0)))
+    return re.sub(r"\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}", replace_token, template_str)
+
+def render_all_templates(theme):
+    """
+    Render all discovered templates from ~/.config/theme/templates/ and ~/.dotfiles/.config/theme/templates/
+    to their target configuration destinations.
+    """
+    context = build_template_context(theme)
+    seen_templates = set()
+
+    for tdir in TEMPLATE_DIRS:
+        if not tdir.exists():
+            continue
+        for tpl_file in sorted(tdir.glob("*.tpl")):
+            if tpl_file.name in seen_templates:
+                continue
+            seen_templates.add(tpl_file.name)
+
+            if tpl_file.name not in TEMPLATE_DESTINATIONS:
+                continue
+
+            target_path = TEMPLATE_DESTINATIONS[tpl_file.name]
+            try:
+                tpl_content = tpl_file.read_text(encoding="utf-8")
+                rendered = render_template_string(tpl_content, context)
+
+                # Write to live target
+                target_path.parent.mkdir(parents=True, exist_ok=True)
+                target_path.write_text(rendered, encoding="utf-8")
+
+                # Dual write to dotfiles repo if matching folder exists
+                rel_parts = target_path.relative_to(CONFIG_DIR)
+                df_target = DOTFILES_DIR / rel_parts
+                if df_target.parent.exists():
+                    df_target.write_text(rendered, encoding="utf-8")
+            except Exception as e:
+                print(f"Error rendering template {tpl_file.name}: {e}", file=sys.stderr)
+
+
+# =============================================================================
 # Generator Functions for Components
 # =============================================================================
 def generate_hypr_lua_vars(theme):
@@ -461,10 +555,17 @@ def generate_wofi_colors(theme):
         (DOTFILES_DIR / "wofi" / "colors.css").write_text(content)
 
 def generate_wlogout_colors(theme):
-    """Generate ~/.config/wlogout/colors.css for Wlogout."""
-    c = theme["colors"]
-    r, g, b = hex_to_rgb_tuple(c["crust"])
-    content = f"""/* Wlogout Colors: {theme.get('name', theme['id'])} */
+    """Generate ~/.config/wlogout/colors.css for Wlogout (using templates when present)."""
+    tpl_file = CONFIG_DIR / "theme" / "templates" / "wlogout.css.tpl"
+    if not tpl_file.exists():
+        tpl_file = DOTFILES_DIR / "theme" / "templates" / "wlogout.css.tpl"
+    if tpl_file.exists():
+        context = build_template_context(theme)
+        content = render_template_string(tpl_file.read_text(encoding="utf-8"), context)
+    else:
+        c = theme["colors"]
+        r, g, b = hex_to_rgb_tuple(c["crust"])
+        content = f"""/* Wlogout Colors: {theme.get('name', theme['id'])} */
 @define-color base            {c['base']};
 @define-color mantle          {c['mantle']};
 @define-color crust           {c['crust']};
@@ -474,15 +575,23 @@ def generate_wlogout_colors(theme):
 @define-color accent          {c['accent']};
 @define-color bg_overlay      rgba({r}, {g}, {b}, 0.75);
 """
-    (CONFIG_DIR / "wlogout" / "colors.css").write_text(content)
+    (CONFIG_DIR / "wlogout").mkdir(parents=True, exist_ok=True)
+    (CONFIG_DIR / "wlogout" / "colors.css").write_text(content, encoding="utf-8")
     if (DOTFILES_DIR / "wlogout").exists():
-        (DOTFILES_DIR / "wlogout" / "colors.css").write_text(content)
+        (DOTFILES_DIR / "wlogout" / "colors.css").write_text(content, encoding="utf-8")
 
 def generate_foot_theme(theme):
-    """Generate ~/.config/foot/theme.ini for Foot."""
-    c = theme["colors"]
-    t = theme["terminal"]
-    content = f"""# -*- conf -*-
+    """Generate ~/.config/foot/theme.ini for Foot (using templates when present)."""
+    tpl_file = CONFIG_DIR / "theme" / "templates" / "foot.ini.tpl"
+    if not tpl_file.exists():
+        tpl_file = DOTFILES_DIR / "theme" / "templates" / "foot.ini.tpl"
+    if tpl_file.exists():
+        context = build_template_context(theme)
+        content = render_template_string(tpl_file.read_text(encoding="utf-8"), context)
+    else:
+        c = theme["colors"]
+        t = theme["terminal"]
+        content = f"""# -*- conf -*-
 # =============================================================================
 # Foot Theme Colors - {theme.get('name', theme['id'])}
 # =============================================================================
@@ -515,16 +624,24 @@ selection-foreground={c['text'].lstrip('#')}
 selection-background={c['surface2'].lstrip('#')}
 urls={c['blue'].lstrip('#')}
 """
-    (CONFIG_DIR / "foot" / "theme.ini").write_text(content)
+    (CONFIG_DIR / "foot").mkdir(parents=True, exist_ok=True)
+    (CONFIG_DIR / "foot" / "theme.ini").write_text(content, encoding="utf-8")
     if (DOTFILES_DIR / "foot").exists():
-        (DOTFILES_DIR / "foot" / "theme.ini").write_text(content)
+        (DOTFILES_DIR / "foot" / "theme.ini").write_text(content, encoding="utf-8")
 
 def generate_kitty_theme(theme):
-    """Generate ~/.config/kitty/theme.conf and dotfiles copy for Kitty terminal."""
-    c = theme["colors"]
-    t = theme["terminal"]
-    name = theme.get("name", theme.get("id", "Theme"))
-    content = f"""# =============================================================================
+    """Generate ~/.config/kitty/theme.conf and dotfiles copy for Kitty (using templates when present)."""
+    tpl_file = CONFIG_DIR / "theme" / "templates" / "kitty.conf.tpl"
+    if not tpl_file.exists():
+        tpl_file = DOTFILES_DIR / "theme" / "templates" / "kitty.conf.tpl"
+    if tpl_file.exists():
+        context = build_template_context(theme)
+        content = render_template_string(tpl_file.read_text(encoding="utf-8"), context)
+    else:
+        c = theme["colors"]
+        t = theme["terminal"]
+        name = theme.get("name", theme.get("id", "Theme"))
+        content = f"""# =============================================================================
 # Kitty Theme Colors - {name}
 # =============================================================================
 
@@ -586,9 +703,9 @@ color7  {t.get('color7', '#bac2de')}
 color15 {t.get('color15', '#a6adc8')}
 """
     (CONFIG_DIR / "kitty").mkdir(parents=True, exist_ok=True)
-    (CONFIG_DIR / "kitty" / "theme.conf").write_text(content)
+    (CONFIG_DIR / "kitty" / "theme.conf").write_text(content, encoding="utf-8")
     if (DOTFILES_DIR / "kitty").exists():
-        (DOTFILES_DIR / "kitty" / "theme.conf").write_text(content)
+        (DOTFILES_DIR / "kitty" / "theme.conf").write_text(content, encoding="utf-8")
 
 def update_fuzzel_colors(theme):
     """Generate or update ~/.config/fuzzel/fuzzel.ini and dotfiles copy with active theme colors."""
@@ -1654,6 +1771,7 @@ def apply_theme(theme_id, themes=None, notify=True):
     ensure_dirs()
 
     # Generate all configuration components
+    render_all_templates(theme)
     generate_hypr_lua_vars(theme)
     generate_hypr_conf(theme)
     generate_quickshell_colors(theme)
