@@ -335,7 +335,7 @@ if command -v pacman >/dev/null 2>&1; then
         gtk-layer-shell
         
         #Development & Nvim with plugins requirements
-        node
+        nodejs
         npm
         tree-sitter-cli
         base-devel
