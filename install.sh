@@ -163,6 +163,7 @@ echo -e "${COLOR_BOLD} Mode: ${DEPLOY_MODE} (Personal Config Preservation Active
 echo -e "${COLOR_BOLD}======================================================${COLOR_RESET}"
 
 # 1. Install System Dependencies (Arch Linux / Pacman Only)
+FAILED_PACKAGES=()
 if command -v pacman >/dev/null 2>&1; then
     log_info "Arch Linux detected. Installing official repository packages..."
 
@@ -348,9 +349,27 @@ if command -v pacman >/dev/null 2>&1; then
         qt6-5compat
     )
 
-    sudo pacman -S --needed --noconfirm "${PACKAGES[@]}" || {
-        log_warn "Some pacman packages failed to install automatically. Please check your package manager."
-    }
+    # Refresh and upgrade first: stale databases cause failed downloads
+    sudo pacman -Syu --noconfirm || log_warn "System upgrade failed. Package installation may fail too."
+
+    # pacman installs nothing if even one target is unknown, so filter those out
+    AVAILABLE=()
+    for pkg in "${PACKAGES[@]}"; do
+        if pacman -Sp "$pkg" >/dev/null 2>&1; then
+            AVAILABLE+=("$pkg")
+        else
+            log_warn "Package cannot be resolved: ${pkg}"
+            FAILED_PACKAGES+=("$pkg")
+        fi
+    done
+
+    # Install in one go; on failure (e.g. a conflict) retry one by one
+    if ! sudo pacman -S --needed --noconfirm "${AVAILABLE[@]}"; then
+        log_warn "Bulk install failed. Retrying packages individually..."
+        for pkg in "${AVAILABLE[@]}"; do
+            sudo pacman -S --needed --noconfirm "$pkg" || FAILED_PACKAGES+=("$pkg")
+        done
+    fi
 
 else
     log_warn "Non-Arch Linux distribution detected."
@@ -820,7 +839,11 @@ if [ -f "${DOTFILES_DIR}/scripts/dotfiles-personal.sh" ]; then
 fi
 
 echo ""
-log_success "Unified dotfiles deployed successfully!"
+if [ "${#FAILED_PACKAGES[@]}" -gt 0 ]; then
+    log_warn "Dotfiles deployed, but these packages were NOT installed: ${FAILED_PACKAGES[*]}"
+else
+    log_success "Unified dotfiles deployed successfully!"
+fi
 echo -e "To load the productivity shell suite in your terminal, add this to your ~/.bashrc or ~/.zshrc:"
 echo -e "  ${COLOR_BOLD}source ~/.config/shell/env.sh${COLOR_RESET}"
 echo -e "  ${COLOR_BOLD}source ~/.config/shell/aliases.sh${COLOR_RESET}"
@@ -846,4 +869,3 @@ echo -e "  • Test SDDM Theme:   ${COLOR_BOLD}${DOTFILES_DIR}/sddm/scripts/test
 echo -e "  • Push Dotfiles:     ${COLOR_BOLD}dotpush${COLOR_RESET} (or ${COLOR_BOLD}${DOTFILES_DIR}/scripts/dotfiles-push.sh${COLOR_RESET})"
 echo -e "  • Personal Configs:  ${COLOR_BOLD}dotpersonal${COLOR_RESET} (or ${COLOR_BOLD}${DOTFILES_DIR}/scripts/dotfiles-personal.sh${COLOR_RESET})"
 echo -e "  • Personal GUI:      ${COLOR_BOLD}dotpersonal gui${COLOR_RESET} (or App Menu: Personal Settings Manager)"
-
